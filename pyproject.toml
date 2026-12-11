@@ -1,0 +1,45 @@
+[project]
+name = "thai-nl2sql-analyst"
+version = "0.1.0"
+description = "Thai & English Text-to-SQL AI Data Analyst over DuckDB with AST safety guardrails, FastAPI, and Streamlit"
+readme = "README.md"
+authors = [
+    { name = "Padjaphon Boonchoo", email = "367748504+Padjaphon-boonchoo@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=1.2.0",
+    "fastapi>=0.115.0",
+    "google-genai>=1.0.0",
+    "pandas>=2.2.0",
+    "plotly>=6.0.0",
+    "pydantic>=2.10.0",
+    "sqlglot>=26.0.0",
+    "streamlit>=1.42.0",
+    "uvicorn[standard]>=0.34.0",
+]
+
+[project.scripts]
+analyst-seed = "thai_nl2sql_analyst.seed:main"
+analyst-eval = "thai_nl2sql_analyst.evaluate:main"
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=8.3.0",
+    "ruff>=0.9.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
