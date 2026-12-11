@@ -36,7 +36,7 @@ Measured against the seeded DuckDB warehouse in offline heuristic mode:
 | NL-to-SQL Execution Accuracy (TH + EN) | **10 / 10 (100%)** |
 | Adversarial SQL Guardrail Block Rate | **8 / 8 (100%)** |
 | Average DuckDB Read-Only Query Latency | **13.17 ms** |
-| Automated Test Suite (`pytest`) | **26 / 26 passed** |
+| Automated Test Suite (`pytest`) | **27 / 27 passed** |
 
 ## Warehouse Schema
 

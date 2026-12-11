@@ -44,7 +44,7 @@ with st.sidebar:
 st.subheader("Example Questions")
 cols = st.columns(len(EXAMPLE_QUESTIONS))
 for idx, example in enumerate(EXAMPLE_QUESTIONS):
-    if cols[idx].button(example, use_container_width=True):
+    if cols[idx].button(example, width="stretch"):
         st.session_state["question_input"] = example
 
 question = st.text_input(
@@ -75,10 +75,10 @@ if st.button("Run Analysis", type="primary") and question:
 
         fig = build_chart(res.result, preferred_type=res.chart_type, title=res.question)
         if fig is not None:
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
         df = pd.DataFrame(res.result.rows)
-        st.dataframe(df, use_container_width=True)
+        st.dataframe(df, width="stretch")
         st.download_button(
             "Download CSV",
             data=df.to_csv(index=False).encode("utf-8"),
