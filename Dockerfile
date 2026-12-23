@@ -2,16 +2,17 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_SYSTEM_PYTHON=1
+    UV_SYSTEM_PYTHON=1 \
+    ANALYST_DB_PATH=/app/data/thailand_analytics.duckdb
 
 WORKDIR /app
 
-COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
 
-COPY pyproject.toml .python-version README.md ./
+COPY pyproject.toml uv.lock .python-version README.md ./
 COPY src ./src
 
-RUN uv sync --no-dev --no-editable \
+RUN uv sync --locked --no-dev --no-editable \
     && useradd --create-home --shell /bin/bash appuser \
     && mkdir -p /app/data \
     && chown -R appuser:appuser /app

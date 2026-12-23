@@ -9,7 +9,7 @@ from pathlib import Path
 
 import duckdb
 
-from thai_nl2sql_analyst.config import DEFAULT_DB_PATH
+from thai_nl2sql_analyst.config import DEFAULT_DB_PATH, Settings
 
 
 @dataclass(frozen=True)
@@ -223,7 +223,7 @@ def ensure_database(db_path: Path = DEFAULT_DB_PATH) -> Path:
 
 def main() -> None:
     """CLI entrypoint to seed the DuckDB warehouse."""
-    path = build_database()
+    path = build_database(Settings.from_env().db_path)
     print(f"Seeded DuckDB warehouse at {path}")
 
 
