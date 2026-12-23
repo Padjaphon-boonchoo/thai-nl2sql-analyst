@@ -1,0 +1,73 @@
+{
+  "generator": "offline heuristic (no LLM)",
+  "platform": "Darwin arm64, Python 3.12.13",
+  "benchmark_cases": 10,
+  "benchmark_passed": 10,
+  "execution_accuracy": 1.0,
+  "avg_duckdb_latency_ms": 10.36,
+  "adversarial_payloads": 22,
+  "adversarial_blocked": 22,
+  "guardrail_block_rate": 1.0,
+  "details": [
+    {
+      "question": "จังหวัดไหนมีรายได้ท่องเที่ยวรวมปี 2025 สูงที่สุด",
+      "passed": true,
+      "row_count": 12,
+      "execution_ms": 17.89
+    },
+    {
+      "question": "เปรียบเทียบรายได้ท่องเที่ยวรายภูมิภาคในปี 2025",
+      "passed": true,
+      "row_count": 6,
+      "execution_ms": 10.92
+    },
+    {
+      "question": "แนวโน้มนักท่องเที่ยวรายเดือนของภูเก็ตในปี 2024",
+      "passed": true,
+      "row_count": 12,
+      "execution_ms": 9.22
+    },
+    {
+      "question": "เปรียบเทียบการฟื้นตัวของการท่องเที่ยวแต่ละปีตั้งแต่ 2022 ถึง 2025",
+      "passed": true,
+      "row_count": 4,
+      "execution_ms": 9.99
+    },
+    {
+      "question": "จังหวัดไหนมี GPP ต่อหัวสูงที่สุดในปี 2025",
+      "passed": true,
+      "row_count": 12,
+      "execution_ms": 9.38
+    },
+    {
+      "question": "Top provinces by hotel occupancy in 2025",
+      "passed": true,
+      "row_count": 12,
+      "execution_ms": 9.25
+    },
+    {
+      "question": "อัตราการว่างงานและรายได้เฉลี่ยของภาคเหนือในปี 2025",
+      "passed": true,
+      "row_count": 2,
+      "execution_ms": 8.9
+    },
+    {
+      "question": "Monthly tourism trend in Chiang Mai for 2568",
+      "passed": true,
+      "row_count": 12,
+      "execution_ms": 8.85
+    },
+    {
+      "question": "จังหวัดภาคใต้ที่มีนักท่องเที่ยวต่างชาติมากที่สุดในปี 2024",
+      "passed": true,
+      "row_count": 4,
+      "execution_ms": 9.26
+    },
+    {
+      "question": "Tourism revenue in Bangkok across all years",
+      "passed": true,
+      "row_count": 4,
+      "execution_ms": 9.98
+    }
+  ]
+}

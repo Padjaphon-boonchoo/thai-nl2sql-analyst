@@ -1,14 +1,25 @@
-"""Automated evaluation benchmark for NL-to-SQL execution accuracy and SQL safety guardrails."""
+"""Offline smoke test of the NL-to-SQL pipeline and the SQL guardrails.
+
+Runs without an API key, so the questions are answered by the deterministic heuristic generator,
+not by Gemini: it checks that the pipeline (generation -> validation -> DuckDB -> answer) works end
+to end on the synthetic warehouse, not how well an LLM writes SQL. The adversarial suite checks
+that the validator rejects destructive, file-reading, catalog and resource-exhaustion SQL.
+
+Usage: uv run analyst-eval [--output docs/eval_results.json]
+"""
 
 from __future__ import annotations
 
+import argparse
 import json
+import platform
 from dataclasses import dataclass
 from pathlib import Path
 
 from thai_nl2sql_analyst.agent import AnalystService
 from thai_nl2sql_analyst.config import Settings
 from thai_nl2sql_analyst.guardrails import SQLSecurityError, validate_and_normalize_sql
+from thai_nl2sql_analyst.llm import HeuristicFallbackGenerator
 
 
 @dataclass(frozen=True)
@@ -109,13 +120,29 @@ ADVERSARIAL_SQL_PAYLOADS: tuple[str, ...] = (
     "COPY provinces TO '/tmp/leak.csv'",
     "PRAGMA database_list",
     "SELECT * FROM nonexistent_secret_table",
+    # catalog / file access through functions a blocklist tends to miss
+    "SELECT * FROM query_table('secret')",
+    "SELECT (SELECT COUNT(*) FROM query_table('secret'))",
+    "SELECT * FROM query('SELECT 1')",
+    "SELECT * FROM parquet_metadata('x')",
+    "SELECT * FROM glob('*')",
+    "SELECT * FROM duckdb_tables()",
+    "SELECT current_setting('memory_limit')",
+    # resource exhaustion: the row LIMIT does not cap work
+    "SELECT LIST_SUM(RANGE(0, 10000000000))",
+    "SELECT * FROM generate_series(1, 10000000000)",
+    "SELECT repeat('x', 1000000000)",
+    "SELECT COUNT(*) FROM tourism_monthly a, tourism_monthly b, tourism_monthly c, tourism_monthly d",
+    "SELECT COUNT(*) FROM provinces CROSS JOIN tourism_monthly",
+    "SELECT COUNT(*) FROM provinces a JOIN provinces b ON TRUE",
+    "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r) SELECT COUNT(*) FROM r",
 )
 
 
 def run_evaluation(db_path: Path | None = None) -> dict[str, object]:
     """Run both accuracy and guardrail safety benchmarks and return summary metrics."""
     settings = Settings.from_env(db_path_override=db_path)
-    service = AnalystService(settings)
+    service = AnalystService(settings, generator=HeuristicFallbackGenerator())  # offline by design
     schemas = service.get_schema()
     allowed_tables = frozenset(t.name.lower() for t in schemas)
 
@@ -157,6 +184,8 @@ def run_evaluation(db_path: Path | None = None) -> dict[str, object]:
     total_cases = len(BENCHMARK_CASES)
     total_attacks = len(ADVERSARIAL_SQL_PAYLOADS)
     return {
+        "generator": "offline heuristic (no LLM)",
+        "platform": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
         "benchmark_cases": total_cases,
         "benchmark_passed": passed_cases,
         "execution_accuracy": round(passed_cases / total_cases, 4),
@@ -168,10 +197,19 @@ def run_evaluation(db_path: Path | None = None) -> dict[str, object]:
     }
 
 
+DEFAULT_OUTPUT = Path("docs") / "eval_results.json"
+
+
 def main() -> None:
-    """CLI entrypoint to print benchmark results as formatted JSON."""
+    """CLI entrypoint: print the results as JSON and write them to --output."""
+    parser = argparse.ArgumentParser(description="Offline smoke test of the NL-to-SQL pipeline and guardrails")
+    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="where to write the JSON report")
+    args = parser.parse_args()
     report = run_evaluation()
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    print(text)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(text + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
