@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -16,6 +17,32 @@ from thai_nl2sql_analyst.guardrails import ValidatedSQL
 
 class DatabaseExecutionError(RuntimeError):
     """Raised when DuckDB fails to inspect schema or execute a validated query."""
+
+
+class QueryTimeoutError(DatabaseExecutionError):
+    """Raised when a query runs longer than the allowed time and is interrupted."""
+
+
+DEFAULT_QUERY_TIMEOUT_S = 5.0
+DEFAULT_MEMORY_LIMIT = "256MB"
+DEFAULT_THREADS = 2
+
+
+def _connect_sandboxed(db_path: Path, *, memory_limit: str, threads: int) -> duckdb.DuckDBPyConnection:
+    """Open a read-only connection with resource caps and no file/network access.
+
+    `lock_configuration` stops the query itself from raising the limits with SET.
+    """
+    return duckdb.connect(
+        str(db_path),
+        read_only=True,
+        config={
+            "memory_limit": memory_limit,
+            "threads": str(threads),
+            "enable_external_access": "false",
+            "lock_configuration": "true",
+        },
+    )
 
 
 @dataclass(frozen=True)
@@ -110,21 +137,38 @@ def format_schema_prompt(schemas: list[TableSchema]) -> str:
     return "\n".join(lines)
 
 
-def execute_readonly(db_path: Path, validated: ValidatedSQL) -> QueryResult:
-    """Execute a pre-validated SQL query against DuckDB in read-only mode."""
+def execute_readonly(
+    db_path: Path,
+    validated: ValidatedSQL,
+    *,
+    timeout_s: float = DEFAULT_QUERY_TIMEOUT_S,
+    memory_limit: str = DEFAULT_MEMORY_LIMIT,
+    threads: int = DEFAULT_THREADS,
+) -> QueryResult:
+    """Execute a pre-validated SQL query against DuckDB in read-only mode.
+
+    The validator caps returned rows, not work, so the connection also caps memory and threads,
+    and a timer interrupts the query after `timeout_s` seconds.
+    """
     if not db_path.exists():
         raise DatabaseExecutionError(f"DuckDB file not found: {db_path}")
 
     start = time.perf_counter()
-    conn = duckdb.connect(str(db_path), read_only=True)
+    conn = _connect_sandboxed(db_path, memory_limit=memory_limit, threads=threads)
+    timer = threading.Timer(timeout_s, conn.interrupt)
+    timer.daemon = True
+    timer.start()
     try:
         cursor = conn.execute(validated.sql)
         description = cursor.description or []
         columns = tuple(col[0] for col in description)
         raw_rows = cursor.fetchall()
+    except duckdb.InterruptException as exc:
+        raise QueryTimeoutError(f"Query exceeded the {timeout_s:g} s time limit and was cancelled.") from exc
     except duckdb.Error as exc:
         raise DatabaseExecutionError(f"DuckDB query error: {exc}") from exc
     finally:
+        timer.cancel()
         conn.close()
 
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)

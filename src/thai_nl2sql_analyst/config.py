@@ -20,6 +20,9 @@ class Settings:
     max_rows: int = 200
     max_retries: int = 2
     max_question_length: int = 500
+    query_timeout_s: float = 5.0
+    query_memory_limit: str = "256MB"
+    query_threads: int = 2
 
     @classmethod
     def from_env(cls, *, api_key_override: str | None = None, db_path_override: Path | None = None) -> Settings:
