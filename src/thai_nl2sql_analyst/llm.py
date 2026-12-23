@@ -14,6 +14,10 @@ from thai_nl2sql_analyst.charts import ChartType
 from thai_nl2sql_analyst.db import QueryResult, TableSchema, format_schema_prompt
 
 
+class LLMUnavailableError(RuntimeError):
+    """Raised when the LLM call fails (API error, quota, network, malformed response)."""
+
+
 @dataclass(frozen=True)
 class SQLProposal:
     """Proposed SQL query and metadata generated from a natural-language question."""
@@ -297,15 +301,20 @@ class GeminiSQLGenerator:
             'Respond strictly as JSON with keys: "sql" (string), "chart_type" ("bar"|"line"|"scatter"|"table"), '
             'and "rationale" (short string).'
         )
-        response = self._client.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                temperature=0.0,
-                response_mime_type="application/json",
-            ),
-        )
-        payload = json.loads(response.text or "{}")
+        try:
+            response = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                    response_mime_type="application/json",
+                ),
+            )
+            payload = json.loads(response.text or "{}")
+        except Exception as exc:  # google-genai APIError, httpx network errors, bad JSON, ...
+            raise LLMUnavailableError(f"Gemini SQL generation failed: {type(exc).__name__}: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise LLMUnavailableError("Gemini returned JSON that is not an object.")
         raw_chart = str(payload.get("chart_type", "bar")).lower()
         chart_type: ChartType = raw_chart if raw_chart in ("bar", "line", "scatter", "table") else "bar"
         return SQLProposal(
@@ -326,9 +335,12 @@ class GeminiSQLGenerator:
             f"Total rows returned: {result.row_count}\n"
             f"Sample rows (JSON): {json.dumps(sample_rows, ensure_ascii=False)}\n"
         )
-        response = self._client.models.generate_content(
-            model=self._model,
-            contents=prompt,
-            config=types.GenerateContentConfig(temperature=0.1),
-        )
+        try:
+            response = self._client.models.generate_content(
+                model=self._model,
+                contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.1),
+            )
+        except Exception as exc:  # google-genai APIError, httpx network errors, ...
+            raise LLMUnavailableError(f"Gemini summary failed: {type(exc).__name__}: {exc}") from exc
         return (response.text or "").strip() or HeuristicFallbackGenerator().summarize_answer(question, sql, result)
